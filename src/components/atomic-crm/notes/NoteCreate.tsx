@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   CreateBase,
   Form,
@@ -67,6 +68,7 @@ const NoteCreateButton = ({
   const { identity } = useGetIdentity();
   const { reset } = useFormContext();
   const { refetch } = useListContext();
+  const queryClient = useQueryClient();
 
   if (!record || !identity) return null;
 
@@ -88,6 +90,10 @@ const NoteCreateButton = ({
 
     reset(resetValues, { keepValues: false });
     refetch();
+
+    queryClient.invalidateQueries({ queryKey: ["activity_log", "getList"] });
+    queryClient.invalidateQueries({ queryKey: ["contacts", "getOne"] });
+
     update(reference, {
       id: (record && record.id) as unknown as Identifier,
       data: {
