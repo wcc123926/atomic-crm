@@ -16,12 +16,11 @@ import type {
   DealNote,
 } from "../../types";
 
-// FIXME: Requires 5 large queries to get the latest activities.
-// Replace with a server-side view or a custom API endpoint.
 export async function getActivityLog(
   dataProvider: DataProvider,
   companyId?: Identifier,
   salesId?: Identifier,
+  contactId?: Identifier,
 ) {
   const companyFilter = {} as any;
   if (companyId) {
@@ -39,20 +38,18 @@ export async function getActivityLog(
 
   const [newCompanies, newContactsAndNotes, newDealsAndNotes] =
     await Promise.all([
-      getNewCompanies(dataProvider, companyFilter),
-      getNewContactsAndNotes(dataProvider, filter),
-      getNewDealsAndNotes(dataProvider, filter),
+      getNewCompanies(dataProvider, companyFilter, contactId),
+      getNewContactsAndNotes(dataProvider, filter, contactId),
+      getNewDealsAndNotes(dataProvider, filter, contactId),
     ]);
   return (
     [...newCompanies, ...newContactsAndNotes, ...newDealsAndNotes]
-      // sort by date desc
       .sort(
         (a, b) =>
           (a.date || new Date(0).toISOString()).localeCompare(
             b.date || new Date(0).toISOString(),
           ) * -1,
       )
-      // limit to 250 activities
       .slice(0, 250)
   );
 }
@@ -60,7 +57,12 @@ export async function getActivityLog(
 const getNewCompanies = async (
   dataProvider: DataProvider,
   filter: any,
+  contactId?: Identifier,
 ): Promise<Activity[]> => {
+  if (contactId) {
+    return [];
+  }
+
   const { data: companies } = await dataProvider.getList<Company>("companies", {
     filter,
     pagination: { page: 1, perPage: 250 },
@@ -81,32 +83,55 @@ const getNewCompanies = async (
 async function getNewContactsAndNotes(
   dataProvider: DataProvider,
   filter: any,
+  contactId?: Identifier,
 ): Promise<Activity[]> {
-  const { data: contacts } = await dataProvider.getList<Contact>("contacts", {
-    filter,
-    pagination: { page: 1, perPage: 250 },
-    sort: { field: "first_seen", order: "DESC" },
-  });
+  let contacts: Contact[] = [];
+  let contactNotes: ContactNote[] = [];
 
-  const recentContactNotesFilter = {} as any;
-  if (filter.sales_id) {
-    recentContactNotesFilter.sales_id = filter.sales_id;
-  }
-  if (filter.company_id) {
-    // No company_id field in contactNote, filtering by related contacts instead.
-    // This filter is only valid if a company has less than 250 contact.
-    const contactIds = contacts.map((contact) => contact.id).join(",");
-    recentContactNotesFilter["contact_id@in"] = `(${contactIds})`;
-  }
+  if (contactId) {
+    const { data: contactData } = await dataProvider.getList<Contact>("contacts", {
+      filter: { id: contactId },
+      pagination: { page: 1, perPage: 1 },
+      sort: { field: "first_seen", order: "DESC" },
+    });
+    contacts = contactData;
 
-  const { data: contactNotes } = await dataProvider.getList<ContactNote>(
-    "contact_notes",
-    {
-      filter: recentContactNotesFilter,
+    const { data: notesData } = await dataProvider.getList<ContactNote>(
+      "contact_notes",
+      {
+        filter: { contact_id: contactId },
+        pagination: { page: 1, perPage: 250 },
+        sort: { field: "date", order: "DESC" },
+      },
+    );
+    contactNotes = notesData;
+  } else {
+    const { data: contactsData } = await dataProvider.getList<Contact>("contacts", {
+      filter,
       pagination: { page: 1, perPage: 250 },
-      sort: { field: "date", order: "DESC" },
-    },
-  );
+      sort: { field: "first_seen", order: "DESC" },
+    });
+    contacts = contactsData;
+
+    const recentContactNotesFilter = {} as any;
+    if (filter.sales_id) {
+      recentContactNotesFilter.sales_id = filter.sales_id;
+    }
+    if (filter.company_id) {
+      const contactIds = contacts.map((contact) => contact.id).join(",");
+      recentContactNotesFilter["contact_id@in"] = `(${contactIds})`;
+    }
+
+    const { data: notesData } = await dataProvider.getList<ContactNote>(
+      "contact_notes",
+      {
+        filter: recentContactNotesFilter,
+        pagination: { page: 1, perPage: 250 },
+        sort: { field: "date", order: "DESC" },
+      },
+    );
+    contactNotes = notesData;
+  }
 
   const newContacts = contacts
     .filter(
@@ -136,7 +161,12 @@ async function getNewContactsAndNotes(
 async function getNewDealsAndNotes(
   dataProvider: DataProvider,
   filter: any,
-): Promise<Activity[]> {
+  contactId?: Identifier,
+): Promise<Activity[]> => {
+  if (contactId) {
+    return [];
+  }
+
   const { data: deals } = await dataProvider.getList<Deal>("deals", {
     filter,
     pagination: { page: 1, perPage: 250 },
@@ -148,8 +178,6 @@ async function getNewDealsAndNotes(
     recentDealNotesFilter.sales_id = filter.sales_id;
   }
   if (filter.company_id) {
-    // No company_id field in dealNote, filtering by related deals instead.
-    // This filter is only valid if a deal has less than 250 notes.
     const dealIds = deals.map((deal) => deal.id).join(",");
     recentDealNotesFilter["deal_id@in"] = `(${dealIds})`;
   }

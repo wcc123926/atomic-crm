@@ -5,6 +5,8 @@ import { ShowButton } from "@/components/admin/show-button";
 
 import { TasksIteratorWithCreate } from "../tasks/TasksIteratorWithCreate";
 import { TaskCreateInline } from "../tasks/TaskCreateInline";
+import { ActivityLog } from "../activity/ActivityLog";
+import { ActivityEmptyState } from "../activity/ActivityEmptyState";
 import { TagsListEdit } from "./TagsListEdit";
 import { ContactStatusSelector } from "./ContactInputs";
 import { ContactPersonalInfo } from "./ContactPersonalInfo";
@@ -50,6 +52,17 @@ export const ContactAside = ({ link = "edit" }: { link?: "edit" | "show" }) => {
         title={translate("resources.tags.name", { smart_count: 2 })}
       >
         <TagsListEdit />
+      </AsideSection>
+
+      <AsideSection
+        title={translate("crm.common.activity")}
+      >
+        <ActivityLog
+          contactId={record.id}
+          context="contact"
+          pageSize={10}
+          empty={<ActivityEmptyState />}
+        />
       </AsideSection>
 
       <AsideSection
