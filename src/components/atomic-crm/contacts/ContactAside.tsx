@@ -1,11 +1,10 @@
-import { useRecordContext, useTranslate } from "ra-core";
+import { InfiniteListBase, useRecordContext, useTranslate } from "ra-core";
 import { EditButton } from "@/components/admin/edit-button";
 import { DeleteButton } from "@/components/admin";
-import { ReferenceManyField } from "@/components/admin/reference-many-field";
 import { ShowButton } from "@/components/admin/show-button";
 
-import { AddTask } from "../tasks/AddTask";
-import { TasksIterator } from "../tasks/TasksIterator";
+import { TasksIteratorWithCreate } from "../tasks/TasksIteratorWithCreate";
+import { TaskCreateInline } from "../tasks/TaskCreateInline";
 import { TagsListEdit } from "./TagsListEdit";
 import { ContactStatusSelector } from "./ContactInputs";
 import { ContactPersonalInfo } from "./ContactPersonalInfo";
@@ -56,15 +55,17 @@ export const ContactAside = ({ link = "edit" }: { link?: "edit" | "show" }) => {
       <AsideSection
         title={translate("resources.tasks.name", { smart_count: 2 })}
       >
-        <ReferenceManyField
-          target="contact_id"
-          reference="tasks"
+        <InfiniteListBase
+          resource="tasks"
+          filter={{ contact_id: record.id }}
           sort={{ field: "due_date", order: "ASC" }}
           perPage={1000}
+          disableSyncWithLocation
+          storeKey={false}
+          empty={<TaskCreateInline className="mt-4" />}
         >
-          <TasksIterator />
-        </ReferenceManyField>
-        <AddTask />
+          <TasksIteratorWithCreate />
+        </InfiniteListBase>
       </AsideSection>
 
       {link !== "edit" && (
